@@ -1,0 +1,15 @@
+export const recommendationMessages = [
+  ["Opportunity filters", "Filtres des offres", "تصفية الفرص"],
+  ["All opportunities", "Toutes les offres", "جميع الفرص"],
+  ["Recommended for you", "Recommandées pour vous", "فرص موصى بها لك"],
+  ["Recommended", "Recommandée", "موصى بها"],
+  ["Recommendation match: {score}%", "Correspondance de recommandation : {score} %", "نسبة تطابق التوصية: {score}٪"],
+  ["Finding recommendations for you.", "Recherche de recommandations pour vous.", "جارٍ البحث عن فرص مناسبة لك."],
+  ["Could not load recommendations. You can still browse all opportunities.", "Impossible de charger les recommandations. Vous pouvez toujours consulter toutes les offres.", "تعذر تحميل التوصيات. لا يزال بإمكانك تصفح جميع الفرص."],
+  ["Retry recommendations", "Réessayer les recommandations", "إعادة تحميل التوصيات"],
+  ["Add your CV to get recommendations based on your experience.", "Ajoutez votre CV pour obtenir des recommandations adaptées à votre expérience.", "أضف سيرتك الذاتية للحصول على توصيات تناسب خبرتك."],
+  ["Your CV has not been processed yet. Check back for recommendations.", "Votre CV n'a pas encore été traité. Revenez plus tard pour les recommandations.", "لم تتم معالجة سيرتك الذاتية بعد. تحقق لاحقًا من التوصيات."],
+  ["Refresh recommendations", "Actualiser les recommandations", "تحديث التوصيات"],
+  ["No recommendations yet. You can still explore all opportunities.", "Aucune recommandation pour le moment. Vous pouvez toujours explorer toutes les offres.", "لا توجد توصيات بعد. لا يزال بإمكانك استكشاف جميع الفرص."],
+  ["No recommended opportunities match your filters.", "Aucune offre recommandée ne correspond à vos filtres.", "لا توجد فرص موصى بها تطابق خيارات التصفية."],
+];

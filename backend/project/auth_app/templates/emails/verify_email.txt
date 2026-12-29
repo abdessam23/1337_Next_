@@ -1,0 +1,7 @@
+Someone created an account on NOVA with this email. Is this you?
+
+Yes, it's me: {{ verify_link }}
+No, it wasn't me: {{ reject_link }}
+
+Thanks,
+NOVA Team

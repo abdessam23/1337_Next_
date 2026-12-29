@@ -1,0 +1,9 @@
+apiVersion: 1
+
+datasources:
+  - name: Source_prometheus_pr
+    type: prometheus
+    access: proxy
+    url: http://pr_prometheus:9090
+    isDefault: true
+    uid: prometheus_prod

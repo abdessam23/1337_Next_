@@ -1,0 +1,11 @@
+.links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.links a {
+  color: var(--ds-link, currentColor);
+  text-underline-offset: 3px;
+}

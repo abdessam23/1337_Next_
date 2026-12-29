@@ -1,0 +1,73 @@
+:root {
+  --ink: var(--ds-text);
+  --muted: var(--ds-muted);
+  --canvas: var(--ds-canvas);
+  --line: var(--ds-line);
+  --teal: var(--ds-primary);
+  --teal-dark: var(--ds-link);
+  --pink: var(--ds-accent);
+  font-family: Arial, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+a {
+  color: inherit;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 4px;
+}
+::selection {
+  background: var(--ds-surface-soft);
+  color: var(--ds-link);
+}
+
+.directional {
+  display: inline-block;
+}
+[dir="rtl"] .directional {
+  transform: scaleX(-1);
+}
+:root:lang(ar) {
+  font-family: Tahoma, Arial, sans-serif;
+}
+:lang(ar) :is(h1, h2, h3, p, button, label, a, span) {
+  letter-spacing: normal;
+}
+:lang(ar) :is(p, label, button) {
+  line-height: 1.7;
+}
+select,
+textarea {
+  font: inherit;
+}
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 4px;
+
+}

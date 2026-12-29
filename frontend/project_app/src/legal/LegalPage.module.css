@@ -1,0 +1,130 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: Arial, sans-serif;
+}
+
+.header,
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 18px max(24px, calc((100% - 960px) / 2));
+  background: var(--ds-surface);
+}
+
+.header {
+  border-bottom: 1px solid var(--ds-line);
+}
+
+.footer {
+  border-top: 1px solid var(--ds-line);
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.brand span {
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--ds-brand);
+  color: var(--ds-on-primary);
+  font: 700 12px monospace;
+}
+
+.main {
+  box-sizing: border-box;
+  width: min(100%, 960px);
+  flex: 1;
+  margin: 0 auto;
+  padding: 42px 24px 64px;
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  color: var(--ds-link);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+}
+
+.effectiveDate {
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+
+.main h1 {
+  margin: 10px 0;
+  font-size: clamp(30px, 5vw, 42px);
+  letter-spacing: -1px;
+}
+
+.introduction {
+  max-width: 760px;
+  margin: 0 0 34px;
+  color: var(--ds-muted);
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.sections {
+  display: grid;
+  gap: 24px;
+}
+
+.sections section {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--ds-line);
+}
+
+.sections h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.sections h3 {
+  margin: 16px 0 6px;
+  font-size: 15px;
+}
+
+.sections p,
+.sections li {
+  color: var(--ds-text);
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.sections p {
+  margin: 8px 0;
+}
+
+.sections ul {
+  margin: 6px 0 12px;
+  padding-inline-start: 24px;
+}
+
+@media (max-width: 600px) {
+  .header,
+  .footer {
+    padding-inline: 20px;
+  }
+
+  .main {
+    padding: 30px 20px 48px;
+  }
+}

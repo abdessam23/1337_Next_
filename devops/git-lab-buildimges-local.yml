@@ -1,0 +1,82 @@
+.build_template:
+  image: docker:28-cli
+  tags:
+    - aws-runner
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
+
+build_image_frontend:
+  stage: build
+  extends: .build_template
+  script:
+    - docker pull $CI_REGISTRY_IMAGE/frontend:latest || true
+    - docker build --cache-from $CI_REGISTRY_IMAGE/frontend:latest -t $CI_REGISTRY_IMAGE/frontend:latest ./frontend
+    - docker push $CI_REGISTRY_IMAGE/frontend:latest
+  rules:
+    - if: '$CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH'
+      changes:
+        - frontend/Dockerfile
+        - frontend/tools/scrept.sh
+        - project_app/package.json
+        - project_app/package-lock.json
+        - project_app/vite.config.js
+
+build_images_bakend:
+  stage: build
+  extends: .build_template
+  script:
+    - docker pull $CI_REGISTRY_IMAGE/backend:latest || true
+    - docker build --cache-from $CI_REGISTRY_IMAGE/backend:latest -t $CI_REGISTRY_IMAGE/backend:latest ./backend
+    - docker push $CI_REGISTRY_IMAGE/backend:latest
+  rules:
+    - if: '$CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH'
+      changes:
+        - backend/tools/scrept.sh
+        - backend/Dockerfile
+        - backend/requirements.txt
+
+
+build_image_prod_frontend:
+  stage: build
+  extends: .build_template
+  script:
+    - docker pull "$CI_REGISTRY_IMAGE/prod_frontend:latest" || true
+    - |
+      docker build -f ./frontend/Dockerfile.prod \
+        --cache-from "$CI_REGISTRY_IMAGE/prod_frontend:latest" \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        -t "$CI_REGISTRY_IMAGE/prod_frontend:$CI_COMMIT_SHA" \
+        ./frontend
+    - docker push "$CI_REGISTRY_IMAGE/prod_frontend:$CI_COMMIT_SHA"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+
+build_image_prod_backend:
+  stage: build
+  extends: .build_template
+  script:
+    - docker pull "$CI_REGISTRY_IMAGE/prod_backend:latest" || true
+    - |
+      docker build -f ./backend/Dockerfile.prod \
+        --cache-from "$CI_REGISTRY_IMAGE/prod_backend:latest" \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        -t "$CI_REGISTRY_IMAGE/prod_backend:$CI_COMMIT_SHA" \
+        ./backend
+    - docker push "$CI_REGISTRY_IMAGE/prod_backend:$CI_COMMIT_SHA"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+mod_tag_images:
+  stage: promote
+  extends: .build_template
+  script:
+    - |
+      for service in prod_backend prod_frontend; do
+        docker pull "$CI_REGISTRY_IMAGE/$service:$CI_COMMIT_SHA"
+        docker tag "$CI_REGISTRY_IMAGE/$service:$CI_COMMIT_SHA" \
+                   "$CI_REGISTRY_IMAGE/$service:latest"
+        docker push "$CI_REGISTRY_IMAGE/$service:latest"
+      done
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'

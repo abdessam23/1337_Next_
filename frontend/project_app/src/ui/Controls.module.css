@@ -1,0 +1,14 @@
+.iconButton.iconButton { position:relative; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; width:42px; height:42px; padding:9px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); color:var(--ink); cursor:pointer; }
+.iconButton:hover { background:var(--surface-soft); }
+.count { position:absolute; inset-block-start:-5px; inset-inline-end:-5px; min-width:19px; padding:2px 4px; background:var(--accent); color:var(--on-accent); border-radius:var(--radius-card); font-size:10px; font-weight:700; }
+.list { display:grid; gap:14px; padding:0; list-style:none; }
+.item { padding:var(--space-4); background:var(--surface-soft); border:1px solid var(--line); border-radius:var(--radius-control); overflow-wrap:anywhere; }
+.item p { white-space:pre-wrap; line-height:1.6; }
+.item time, .muted { color:var(--muted); font-size:13px; }
+.actions { display:flex; align-items:center; gap:var(--space-3); flex-wrap:wrap; margin-block:var(--space-4); }
+.form { display:grid; gap:var(--space-6); }
+.form label { display:grid; gap:8px; }
+.form input,.form select,.form textarea { width:100%; min-width:0; padding:12px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); color:var(--ink); font:inherit; }
+.form textarea { resize:vertical; }
+.error { color:var(--danger); line-height:1.6; }
+.success { color:var(--success); line-height:1.6; }

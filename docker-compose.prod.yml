@@ -1,0 +1,263 @@
+services:
+  pr_nginx:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    image: ${CI_REGISTRY_IMAGE:-ft_transcendence}/prod_frontend:latest
+    container_name: pr_nginx
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/nginx-health"]
+      interval: 10s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+    volumes:
+      - ./devops/ssl/ssl.sh:/docker-entrypoint.d/40-generate-ssl.sh:ro
+      - ./nginx/production.conf:/etc/nginx/conf.d/default.conf
+      - ./devops/logs/logs_prod.txt:/var/log/nginx/traffic.log
+      - ssl:/etc/nginx/ssl
+    ports:
+      - 80:80
+      - 443:443
+    depends_on:
+      pr-backend:
+        condition: service_healthy
+    networks:
+      - network_production
+
+  pr-backend:
+    build:
+      context:  ./backend
+      dockerfile: Dockerfile.prod
+    image: ${CI_REGISTRY_IMAGE:-ft_transcendence}/prod_backend:latest
+    container_name: pr-backend
+    depends_on:
+      pr_database:
+        condition: service_healthy
+        restart: true
+      pr_redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;  urllib.request.urlopen('http://localhost:8000/api/auth/health/')"]
+      interval: 5s 
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    environment:
+      SERVICE: backend
+    networks:
+      - network_production
+    env_file:
+      - ./conf/prod/.env.backend
+    secrets:
+      - user_password
+    volumes:
+      - media_prod:/app/backend/project/media
+
+  pr_database:
+    image: mysql:8.4
+    restart: unless-stopped
+    pull_policy: always
+    container_name : pr_database
+    env_file:
+      - ./conf/prod/.env.db
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/root_password
+      MYSQL_PASSWORD_FILE: /run/secrets/user_password
+    volumes:
+      - database_PROD:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --protocol=TCP -h 127.0.0.1 -u root -p$$(cat /run/secrets/root_password)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - network_production
+    secrets:
+      - root_password
+      - user_password
+
+  pr_celery:
+    container_name: pr_celery
+    image: ${CI_REGISTRY_IMAGE:-ft_transcendence}/prod_backend:latest
+    pull_policy: never
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","celery", "inspect" ,"ping"]
+      interval: 15s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      pr_database:
+        condition: service_healthy
+      pr_redis:
+        condition: service_started
+      pr-backend:
+        condition: service_healthy
+    environment:
+      SERVICE: celery
+    networks:
+      - network_production
+    env_file:
+      - ./conf/prod/.env.backend
+    secrets:
+      - user_password
+    volumes:
+      - media_prod:/app/backend/project/media
+
+  pr_redis:
+    image: redis:7-alpine
+    container_name : pr_redis
+    restart: unless-stopped 
+    healthcheck:
+      test: ["CMD", "redis-cli","ping"]
+      interval: 10s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+    pull_policy: always
+    networks:
+      - network_production
+
+  pr_nginx-logs:
+    image: ghcr.io/martin-helmich/prometheus-nginxlog-exporter/exporter:v1.11.0-amd64
+    container_name: pr_nginx-logs
+    restart:  unless-stopped
+    command:
+    - '-format=[$$time_local] "$$request_method $$uri $$server_protocol" $$status $$body_bytes_sent $$request_time'
+    - "-listen-port=4040"
+    - "-namespace=nginx"
+    - "/var/log/nginx/traffic.log"
+    networks:
+      - pr_consomation
+      - network_production
+    depends_on:
+      pr_nginx:
+       condition: service_healthy
+    volumes:
+      - ./devops/logs/logs_prod.txt:/var/log/nginx/traffic.log:ro
+
+  pr_grafana:
+    image: grafana/grafana:13.3.2
+    container_name: pr_grafana
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      pr_prometheus:
+        condition: service_healthy
+    env_file:
+      - ./conf/prod/.env.garafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+    ports:
+      - 3001:3000
+    networks:
+      - pr_consomation
+    volumes:
+      - grafana_PROD:/var/lib/grafana
+      - ./devops/Grafana_prod/dashboard:/etc/grafana/dashboards:ro
+      - ./devops/Grafana_prod/provisioning:/etc/grafana/provisioning:ro
+    secrets:
+      - grafana_password
+  pr_cAdvisor:
+    image:  ghcr.io/google/cadvisor:v0.60.6
+    container_name: pr_cadvisor
+    restart: unless-stopped
+    command:
+      - --docker_only=true
+      - --disable_root_cgroup_stats=true
+    healthcheck:
+      test: ["CMD", "/usr/bin/healthcheck.sh"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks:
+      - pr_consomation
+
+
+  pr_prometheus:
+    image: prom/prometheus
+    container_name: pr_prometheus
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--query.lookback-delta=30s'
+    networks:
+      - pr_consomation
+    volumes:
+      - ./devops/prometheus/prometheus_prod.yml:/etc/prometheus/prometheus.yml:ro
+
+  pr_node_exporter:
+    image: quay.io/prometheus/node-exporter:latest
+    container_name: pr_node_exporter
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - pr_consomation
+    volumes:
+      - '/:/host:ro,rslave'
+  
+  pr_blackbox:
+    image: prom/blackbox-exporter:latest
+    container_name: pr_blackbox
+    restart: unless-stopped
+    networks:
+      - pr_consomation
+      - network_production
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9115/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    volumes:
+      - ./devops/blackbox/blackbox_prod.yml:/etc/blackbox_exporter/config.yml:ro
+
+
+volumes:
+  database_PROD:
+  grafana_PROD:
+  ssl:
+  media_prod:
+
+networks:
+  network_production:
+    driver: bridge
+  pr_consomation:
+    driver: bridge
+
+secrets:
+  root_password:
+    file: ./secrets/prod/root_password.txt
+  user_password:
+    file: ./secrets/prod/user_password.txt
+  grafana_password:
+    file: ./secrets/prod/garafana_pass.txt
+
+    

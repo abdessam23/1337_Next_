@@ -1,0 +1,11 @@
+Hello {{ user_name }},
+
+An administrator created a recruiter account for you on {{ platform_name }}. These are your credentials:
+
+Username: {{ username }}
+Password: {{ password }}
+
+If you did not expect this, you can ignore this email.
+
+Thanks,
+{{ platform_name }} Team

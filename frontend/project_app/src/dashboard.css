@@ -1,0 +1,50 @@
+.dashboard {
+  max-width: 720px;
+  margin: 2rem auto;
+  font-family: system-ui, sans-serif;
+  color: var(--ds-link);
+}
+.card {
+  border: 1px solid var(--ds-line);
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+h2 { font-size: 1.1rem; margin: 0 0 0.75rem; }
+button {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 6px;
+  background: var(--ds-primary);
+  color: var(--ds-on-primary);
+  cursor: pointer;
+}
+button:disabled { background: var(--ds-surface-soft); cursor: not-allowed; }
+.status { margin-top: 0.75rem; font-size: 0.9rem; }
+.error { color: var(--ds-danger); margin-top: 0.75rem; }
+.matches { list-style: none; padding: 0; margin-top: 1rem; }
+.matches li { border-bottom: 1px solid var(--ds-line); padding: 0.75rem 0; }
+.match-header { display: flex; justify-content: space-between; align-items: center; }
+.company { margin: 0.25rem 0 0; color: var(--ds-muted); font-size: 0.9rem; }
+.badge {
+  background: var(--ds-surface-soft);
+  color: var(--ds-success);
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.chat-input { display: flex; gap: 0.5rem; }
+.chat-input input {
+  flex: 1;
+  padding: 0.5rem;
+  border: 1px solid var(--ds-line);
+  border-radius: 6px;
+}
+.answer {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: var(--ds-surface);
+  border-radius: 6px;
+  white-space: pre-wrap;
+}

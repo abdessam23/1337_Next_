@@ -1,0 +1,58 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: 'test-worl'
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['pr_cAdvisor:8080']
+
+  - job_name: 'test'
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['pr_node_exporter:9100']
+
+  - job_name: 'nginx-logs'
+    scrape_interval: 5s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['pr_nginx-logs:4040']
+
+  - job_name: 'test_black'
+    scrape_interval: 5s
+    metrics_path: /probe
+    params:
+      module: [test_http]
+    static_configs:
+      - targets:
+          - http://pr_nginx:9000/nginx-health
+          - http://pr-backend:8000/api/auth/health/
+          - http://pr_cadvisor:8080/metrics
+          - http://pr_prometheus:9090
+          - http://pr_node_exporter:9100
+          - http://pr_blackbox:9115
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: pr_blackbox:9115
+  
+  - job_name: 'test_connect'
+    scrape_interval: 5s
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    static_configs:
+      - targets:
+          - pr_database:3306
+          - pr_redis:6379
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: pr_blackbox:9115

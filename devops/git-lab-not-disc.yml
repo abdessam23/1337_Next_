@@ -1,0 +1,53 @@
+valde-pipeline-ci-dev:
+  stage: not-disc
+  tags:
+    - aws-runner
+  image: curlimages/curl
+  variables:
+    DISCORD_WEBHOOK: "$DISCORD_NOT"
+  script:
+    - >
+      curl -H "Content-Type: application/json" -X POST -d '{"content": "@everyone ✅ **Pipeline Passed**: All tests were successful, and the latest code has been pushed to GitHub by **'"$CI_COMMIT_AUTHOR"'**."}' $DISCORD_WEBHOOK
+  rules:
+    - if: '$CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH'
+
+jop-non-valde-dev:
+  stage: not-disc
+  when: on_failure
+  tags:
+    - aws-runner
+  image: curlimages/curl
+  variables:
+    DISCORD_WEBHOOK: "$DISCORD_NOT"
+  script:
+    - >
+      curl -H "Content-Type: application/json" -X POST -d '{"content": "@everyone ❌ **Pipeline Failed**: An error occurred during the build process triggered by **'"$CI_COMMIT_AUTHOR"'**!\n\n🔗 **Click here to view the pipeline and the failed job:** \n'"$CI_PIPELINE_URL"'"}' $DISCORD_WEBHOOK
+  rules:
+    - if: '$CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH'
+
+valide-pipeline-ci-prod:
+  stage: not-disc
+  tags:
+    - aws-runner
+  image: curlimages/curl
+  variables:
+    DISCORD_WEBHOOK: "$DISCORD_NOT"
+  script:
+    - >
+      curl -H "Content-Type: application/json" -X POST -d '{"content": "@everyone ✅ **Pipeline Passed**: All tests were successful, build images by and  the latest code pushed (main) **'"$CI_COMMIT_AUTHOR"'**."}' $DISCORD_WEBHOOK
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+jop-non-valde-prod:
+  stage: not-disc
+  when: on_failure
+  tags:
+    - aws-runner
+  image: curlimages/curl
+  variables:
+    DISCORD_WEBHOOK: "$DISCORD_NOT"
+  script:
+    - >
+      curl -H "Content-Type: application/json" -X POST -d '{"content": "@everyone ❌ **Pipeline Failed**: An error occurred during the build images by **'"$CI_COMMIT_AUTHOR"'**!\n\n🔗 **Click here to view the pipeline and the failed job:** \n'"$CI_PIPELINE_URL"'"}' $DISCORD_WEBHOOK
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'

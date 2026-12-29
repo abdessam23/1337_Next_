@@ -1,0 +1,8 @@
+Hello {{ user_name }},
+
+Welcome to {{ platform_name }}! Your account has been created successfully.
+
+If you have any questions, reply to this email.
+
+Thanks,
+{{ platform_name }} Team

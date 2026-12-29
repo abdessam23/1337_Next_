@@ -1,0 +1,158 @@
+RATE LIMITING IMPLEMENTATION REPORT
+==================================
+
+Task
+----
+1. Login: after 3 wrong-password attempts, the user is sent to the reset-password page.
+2. Password reset: after 3 requests with an unknown email, the client is blocked
+   from further reset requests for 15 minutes.
+
+Design
+------
+A new helper module keeps all counters in Django's cache (Redis, DB 1, already
+configured in core/settings.py). Every counter key includes the client IP so one
+attacker cannot lock out another user, and each counter has a 15-minute TTL.
+
+Constants (auth_app/rate_limits.py)
+  LOGIN_MAX_FAILURES            = 3
+  LOGIN_WINDOW_SECONDS          = 900  (15 min)
+  PASSWORD_RESET_MAX_FAILURES   = 3
+  PASSWORD_RESET_BLOCK_SECONDS  = 900  (15 min)
+
+Files created
+-------------
+backend/project/auth_app/rate_limits.py
+  - client_ip(request): resolves X-Forwarded-For first, then REMOTE_ADDR.
+  - register_login_failure / clear_login_failures: per IP + username counter.
+  - is_password_reset_blocked / register_password_reset_failure:
+    per IP counter; the 3rd unknown-email request sets a 15-minute block flag.
+  - password_reset_retry_after: remaining TTL for the Retry-After info.
+
+Files modified
+--------------
+backend/project/auth_app/serializers.py
+  - Imported AuthenticationFailed and the rate-limit helpers.
+  - In EmailVerifiedTokenObtainPairSerializer.validate():
+      * wraps super().validate(attrs) in try/except AuthenticationFailed;
+      * on each wrong password calls register_login_failure();
+      * on the 3rd failure raises HTTP 403 with:
+          {"code":"too_many_failed_logins",
+           "detail":"Too many failed login attempts. Please reset your password.",
+           "redirect":"/forgot-password"}
+      * on success calls clear_login_failures() so a good login resets the count.
+    Suspended-account (403 account_suspended) is raised before this block, so it
+    is never counted as a wrong password.
+
+backend/project/auth_app/views.py
+  - PasswordResetRequestView:
+      * Removed the AnonRateThrottle (3/hour) so the new rule is the single,
+        predictable behaviour.
+      * If the IP is currently blocked -> HTTP 429
+        {"code":"password_reset_blocked","detail":"... try again in 15 minute(s).",
+         "retry_after":<seconds>}.
+      * Unknown email -> counted; 3rd attempt sets the 15-minute block and
+        returns the same 429. The normal reply stays the generic 200 message,
+        so the endpoint still does not reveal whether an email exists.
+      * Known email -> clears the counter and sends the reset email.
+
+frontend/project_app/src/lib/api.js
+  - ApiError now stores `code` (constructor signature (fields, status, code)).
+  - request() passes data.code into ApiError, so callers can branch on backend
+    error codes instead of parsing text.
+
+frontend/project_app/src/App.jsx
+  - submit(): if the thrown ApiError has code === "too_many_failed_logins",
+    the app navigates to the forgot-password page (setMode("forgot-password"))
+    instead of showing a plain error.
+  - submitForgot(): parses the JSON body; if code === "password_reset_blocked"
+    it shows the backend detail (e.g. "try again in 15 minute(s)") and stays on
+    the page; other failures show the generic message.
+
+Results (real curl output from http://localhost:8000)
+-----------------------------------------------------
+Login with a wrong password, three times:
+  attempt 1 -> HTTP 401 {"detail":"No active account found with the given credentials"}
+  attempt 2 -> HTTP 401 {"detail":"No active account found with the given credentials"}
+  attempt 3 -> HTTP 403 {"code":"too_many_failed_logins",
+                         "detail":"Too many failed login attempts. Please reset your password.",
+                         "redirect":"/forgot-password"}
+Correct password immediately after -> HTTP 200 (counter cleared).
+
+Password reset with unknown emails:
+  attempt 1 -> HTTP 200 {"detail":"If an account exists with this email, a reset link has been sent."}
+  attempt 2 -> HTTP 200 {"detail":"If an account exists with this email, a reset link has been sent."}
+  attempt 3 -> HTTP 429 {"code":"password_reset_blocked",
+                         "detail":"Too many attempts with an unknown email. Please try again in 15 minute(s).",
+                         "retry_after":900}
+  attempt 4 -> HTTP 429 (still blocked)
+
+Notes
+-----
+- The 15-minute window is a sliding TTL that is refreshed by further failures.
+- The block is per client IP; behind a proxy make sure X-Forwarded-For is set,
+  otherwise all users share the proxy IP.
+- Login is not locked; the 3rd failure only triggers the redirect. A correct
+  password still works and resets the counter.
+- To clear counters manually:
+    docker exec backend python /app/project/manage.py shell -c \
+      "from django.core.cache import cache; cache.delete_pattern('rate:*')"
+
+
+UPDATE: block login for 10 minutes after a wrong attempt following a reset request
+=================================================================================
+Rule
+----
+Once a user has requested a password reset and is redirected back to the login
+page, ONE wrong password now blocks all login attempts for that client+username
+for 10 minutes (even a correct password is refused until the block expires).
+
+Implementation
+--------------
+backend/project/auth_app/rate_limits.py
+  - New constants:
+        POST_RESET_FLAG_SECONDS = 15 * 60    # window after the reset request
+        LOGIN_BLOCK_SECONDS     = 10 * 60    # the block duration
+  - mark_post_reset(request, username): called when a reset email is sent for a
+    known account; sets "rate:login:postreset:<ip>:<username>" for 15 minutes.
+  - is_post_reset / is_login_blocked / login_block_retry_after / block_login:
+    block_login writes "rate:login:block:<ip>:<username>" for 10 minutes and
+    removes the post-reset flag and the failed-attempt counter.
+  - clear_login_failures now also clears the post-reset flag and the block.
+
+backend/project/auth_app/views.py (PasswordResetRequestView)
+  - On a successful reset request for a known account it calls
+    mark_post_reset(request, user.username).
+
+backend/project/auth_app/serializers.py
+  - EmailVerifiedTokenObtainPairSerializer.validate() now:
+      * at the very start, if is_login_blocked() -> HTTP 403
+        {"code":"login_blocked",
+         "detail":"Too many failed login attempts. Please wait N minute(s) before trying again.",
+         "retry_after":<seconds>}
+      * on an AuthenticationFailed, if is_post_reset() is set -> block_login()
+        and return the same 403 login_blocked (this is the "one wrong attempt
+        after a reset" rule);
+      * otherwise the previous 3-strikes -> too_many_failed_logins behaviour.
+      * a successful login clears counters/flags.
+
+frontend/project_app/src/App.jsx
+  - submit() handles code "login_blocked": shows the backend message in the
+    login form and does not redirect.
+
+frontend/project_app/src/i18n/errors.js
+  - "please wait" / "too many failed login" messages are shown verbatim instead
+    of being replaced by the generic "Please check your details.".
+
+Verified (real curl output)
+---------------------------
+  POST /api/auth/password-reset/ {"email":"admin@example.com"}
+    -> HTTP 200 {"detail":"If an account exists with this email, a reset link has been sent."}
+  POST /api/auth/login/ {"username":"admin","password":"wrongpass"}   (one wrong attempt)
+    -> HTTP 403 {"code":"login_blocked",
+                 "detail":"Too many failed login attempts. Please wait 10 minute(s) before trying again.",
+                 "retry_after":"600"}
+  POST /api/auth/login/ {"username":"admin","password":"admin123"}    (correct, still blocked)
+    -> HTTP 403 login_blocked (same body)  -- confirms the 10-minute wait
+
+After the block expires (or after clearing the cache), the normal login rules apply.
+

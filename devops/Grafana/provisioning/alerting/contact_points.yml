@@ -1,0 +1,42 @@
+apiVersion: 1
+contactPoints:
+    - orgId: 1
+      name: Discord_N
+      receivers:
+        - uid: eg6o9ufv2vshsa
+          type: webhook
+          settings:
+              payload:
+                  template: |-
+                      {{ $$msg := "" }}
+                      {{ range .Alerts }}
+
+                      {{ if eq .Status "firing" }}
+
+                          {{ if eq .Labels.alertname "DatasourceNoData" }}
+                              {{ $$msg = printf "%s@everyone\n🟠 Status: FIRING\nAlert: No Data\nRule: %s\nDatasource: %s\nNo metrics available.\n" $$msg .Labels.rulename .Labels.datasource_uid }}
+
+                          {{ else if eq .Labels.alertname "DatasourceError" }}
+                              {{ $$msg = printf "%s@everyone\n🔴 Status: FIRING\nAlert: Datasource Error\nRule: %s\nDatasource: %s\nFailed to evaluate the query.\n" $$msg .Labels.rulename .Labels.datasource_uid }}
+
+                          {{ else }}
+                              {{ $$msg = printf "%s@everyone\n🔴 Status: FIRING\n%s\n%s\n" $$msg .Annotations.summary .Annotations.description }}
+                          {{ end }}
+
+                      {{ else if eq .Status "resolved" }}
+
+                          {{ if eq .Labels.alertname "DatasourceNoData" }}
+                              {{ $$msg = printf "%s🟢 Status: RESOLVED\nRule: %s\nNo Data alert has cleared.\n" $$msg .Labels.rulename }}
+
+                          {{ else if eq .Labels.alertname "DatasourceError" }}
+                              {{ $$msg = printf "%s🟢 Status: RESOLVED\nRule: %s\nDatasource Error alert has cleared.\n" $$msg .Labels.rulename }}
+
+                          {{ else }}
+                              {{ $$msg = printf "%s🟢 Status: RESOLVED\nAlert: %s\nInstance: %s\nThe alert condition has cleared.\n" $$msg .Labels.alertname .Labels.instance }}
+                          {{ end }}
+
+                      {{ end }}
+                      {{ end }}
+                      {{ coll.Dict "username" "DevOps Monitoring" "content" $$msg "allowed_mentions" (coll.Dict "parse" (coll.Slice "everyone")) | data.ToJSON }}
+              url: $DISCORD_WEBHOOK_URL
+          disableResolveMessage: false

@@ -1,0 +1,9 @@
+.filters { display:flex; flex-wrap:wrap; gap:8px; }
+.filters button { min-height:44px; padding:9px 14px; border:1px solid var(--ds-line); border-radius:24px; background:var(--ds-surface); color:var(--ds-text); }
+.filters button[aria-pressed="true"] { background:var(--frame-soft); color:var(--frame-blue); border-color:var(--frame-blue); font-weight:700; }
+.badge { display:inline-flex; align-items:center; gap:6px; margin:0 0 12px; padding:5px 10px; border-radius:20px; background:var(--frame-soft); color:var(--frame-blue); font-size:13px; font-weight:700; }
+.score { padding-left:6px; border-left:1px solid currentColor; font-size:11px; font-weight:600; }
+.notice { padding:16px 20px; background:var(--ds-surface); border:1px solid var(--ds-line); border-radius:12px; }
+.notice p { margin:0 0 8px; }
+.notice p:last-child { margin-bottom:0; }
+.notice a { color:var(--frame-blue); }

@@ -1,0 +1,19 @@
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE 1
+ENV PYTHONUNBUFFERED 1
+RUN apt-get update && apt-get install -y \
+    pkg-config \
+    default-libmysqlclient-dev \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+WORKDIR /app
+COPY requirements.txt  .
+# RUN pip install --no-cache-dir --index-url https://pypi.org/simple/ -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m spacy download en_core_web_sm
+COPY . /app/backend
+RUN cd /app/backend/tools &&  chmod +x scrept.prod.sh
+RUN pwd
+ENTRYPOINT [ "/app/backend/tools/scrept.prod.sh" ]

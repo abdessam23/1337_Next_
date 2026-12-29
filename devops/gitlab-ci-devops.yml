@@ -1,0 +1,94 @@
+compilation_job1:
+  stage: test-devops
+  extends: .build_template
+  after_script:
+    - docker compose down -v
+  script:
+    - ls 
+    - cd devops && ls 
+    - cd .. 
+    - mkdir -p conf
+    - mkdir -p secrets
+    - mkdir -p devops/logs
+    - touch devops/logs/logs.txt
+    
+    - cp "$ENV_DB_FILE" conf/.env.db
+    - cp "$ENV_BAKEND_FILE" conf/.env.backend
+    - cp "$ENV_FRONT_FILE" conf/.env.front
+    - cp "$ENV_GRAFANA_FILE" conf/.env.garafana
+
+    - cp "$SECRET_ROOT_PASS" secrets/root_password.txt
+    - cp "$SECRET_USER_PASS" secrets/user_password.txt
+    - cp "$SECRET_GRAFANA_PASS" secrets/garafana_pass.txt
+    - |
+      if docker compose pull; then
+        docker compose up -d || (docker compose logs backend && exit 1)
+      else
+        docker compose up --build -d || (docker compose logs backend && exit 1)
+      fi
+    - sleep 15
+    - docker compose ps
+    - if docker compose ps -a | grep -i "exited" | grep -v "(0)"; then docker compose logs && exit 1; fi
+    - |
+      docker compose exec -T database sh -c \
+        'mysql -u root -p"$(cat /run/secrets/root_password)"' <<'SQL'
+      GRANT ALL PRIVILEGES
+      ON `test\_transcendence`.*
+      TO 'transcendence'@'%';
+      SQL
+    - docker compose exec -T -w /app/project backend python manage.py test
+  rules:
+    - if: '$CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH'
+
+test_pro_in_isolition_en:
+  stage: test-devops
+  extends: .build_template
+  after_script:
+    - docker compose -f docker-compose.prod.yml down -v 
+  script:
+    - mkdir -p conf/prod
+    - mkdir -p secrets/prod
+    - mkdir -p devops/logs
+    - touch devops/logs/logs_prod.txt
+
+    - cp "$ENV_DB_FILE" conf/prod/.env.db
+    - cp "$ENV_BAKEND_FILE_PROD" conf/prod/.env.backend
+    - cp "$ENV_FRONT_FILE" conf/prod/.env.front
+    - cp "$ENV_GRAFANA_FILE" conf/prod/.env.garafana
+
+    - cp "$SECRET_ROOT_PASS" secrets/prod/root_password.txt
+    - cp "$SECRET_USER_PASS" secrets/prod/user_password.txt
+    - cp "$SECRET_GRAFANA_PASS" secrets/prod/garafana_pass.txt
+
+    - |
+      if docker compose -f docker-compose.prod.yml pull; then
+        docker compose -f docker-compose.prod.yml up -d || (docker logs pr_database && docker logs pr-backend && exit 1)
+      else
+        docker compose -f docker-compose.prod.yml up --build -d || (docker logs pr_database && docker logs pr-backend && exit 1)
+      fi
+    - sleep 15
+    - docker compose -f docker-compose.prod.yml ps
+    - if docker compose -f docker-compose.prod.yml ps -a | grep -i "exited" | grep -v "(0)"; then docker compose -f docker-compose.prod.yml && exit 1; fi
+    - |
+      docker compose -f docker-compose.prod.yml exec -T pr_database sh -c \
+        'mysql -u root -p"$(cat /run/secrets/root_password)"' <<'SQL'
+      GRANT ALL PRIVILEGES
+      ON `test\_transcendence`.*
+      TO 'transcendence'@'%';
+      SQL
+    - docker compose -f docker-compose.prod.yml exec -T -w /app/backend/project pr-backend python manage.py test
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+
+
+cleanup_aws_host:
+  extends: .build_template
+  stage: cleanup  
+  script:
+    - docker compose down -v  || true
+    - docker compose -f docker-compose.prod.yml down -v  || true
+    - docker system prune -a -f --volumes
+    - docker volume prune -a -f
+    - df -h 
+  when: always

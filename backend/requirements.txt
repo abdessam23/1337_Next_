@@ -1,0 +1,26 @@
+Django==6.1.1
+mysqlclient
+djangorestframework
+djangorestframework-simplejwt
+django-filter
+gunicorn
+
+
+#task requirement
+celery
+redis
+
+#AI & math 
+google-genai>=1.0.0
+scipy
+numpy
+spacy
+
+PyMuPDF
+
+# redis and you should first do : pip install django-redis in backend
+django-redis
+
+ruff
+requests
+Pillow>=10.0

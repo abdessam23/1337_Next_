@@ -1,0 +1,15 @@
+
+Jop_qualityCode_bakend:
+  stage:  quality
+  image: ghcr.io/astral-sh/ruff:0.17.0-alpine
+  tags:
+     - aws-runner 
+  script:
+    - ruff --version
+    - echo "VALIDE BAKEND"
+    - ruff check backend
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH' 
+      changes:
+        - backend/**/*.py

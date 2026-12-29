@@ -1,0 +1,18 @@
+
+deploy_production:
+  stage: deploy
+  tags:
+    - aws-runner
+  image: alpine:3.21
+  before_script:
+  - apk add --no-cache openssh-client
+  - chmod 400 "$SSH_PRIVATE_KEY"
+  script:
+    - |
+      ssh -o StrictHostKeyChecking=accept-new -i "$SSH_PRIVATE_KEY" "ubuntu@$VM_IP" '
+        cd /home/ubuntu/ft_transcendence && 
+        make deploy
+      '
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual

@@ -1,0 +1,4 @@
+[lint.per-file-ignores]
+"backend/project/auth_app/migrations/*.py" = ["RUF012"]
+"backend/project/adminpanel/migrations/*.py" = ["RUF012"]
+"backend/project/profiles/migrations/*.py" = ["RUF012"]

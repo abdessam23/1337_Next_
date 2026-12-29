@@ -1,0 +1,291 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ${CI_REGISTRY_IMAGE:-ft_transcendence}/backend:latest
+    container_name: backend
+    volumes:
+      - backend_data:/app
+    depends_on:
+      database:
+        condition: service_healthy
+        restart: true
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;  urllib.request.urlopen('http://localhost:8000/api/auth/health/')"]
+      interval: 5s 
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    environment:
+      SERVICE: backend
+    networks:
+      - testnetwork
+    env_file:
+      - ./conf/.env.backend
+    secrets:
+      - user_password
+
+  celery:
+    image: ${CI_REGISTRY_IMAGE:-ft_transcendence}/backend:latest
+    pull_policy: never
+    container_name : celery
+    restart: unless-stopped
+    volumes:
+      - backend_data:/app
+    healthcheck:
+      test: ["CMD","celery", "inspect" ,"ping"]
+      interval: 15s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      backend:
+        condition: service_healthy
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SERVICE: celery
+    networks:
+      - testnetwork
+    env_file:
+      - ./conf/.env.backend
+    secrets:
+      - user_password
+
+  redis:
+    image: redis:7-alpine
+    container_name : redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli","ping"]
+      interval: 10s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+    pull_policy: always
+    networks:
+      - testnetwork
+ 
+  database:
+    image: mysql:8.4
+    restart: unless-stopped
+    pull_policy: always
+    container_name : database
+    env_file:
+      - ./conf/.env.db
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/root_password
+      MYSQL_PASSWORD_FILE: /run/secrets/user_password
+    volumes:
+      - database_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --protocol=TCP -h 127.0.0.1 -u root -p$$(cat /run/secrets/root_password)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - testnetwork
+    secrets:
+      - root_password
+      - user_password
+  
+  front:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ${CI_REGISTRY_IMAGE:-ft_transcendence}/frontend:latest
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5173/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    container_name: frontend
+    volumes:
+      - frontend_data:/app
+    env_file:
+      - ./conf/.env.front
+    networks:
+      - testnetwork
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: nginx
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/nginx-health"]
+      interval: 10s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+    volumes:
+      - ./devops/ssl/ssl.sh:/docker-entrypoint.d/40-generate-ssl.sh:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
+      - ./devops/logs/logs.txt:/var/log/nginx/traffic.log
+      - ssl:/etc/nginx/ssl
+    ports:
+      - 443:443
+      - 80:80
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - testnetwork 
+
+  nginx-logs:
+    image: ghcr.io/martin-helmich/prometheus-nginxlog-exporter/exporter:v1.11.0-amd64
+    container_name: nginx-logs
+    restart:  unless-stopped
+    command:
+    - '-format=[$$time_local] "$$request_method $$uri $$server_protocol" $$status $$body_bytes_sent $$request_time'
+    - "-listen-port=4040"
+    - "-namespace=nginx"
+    - "/var/log/nginx/traffic.log"
+    networks:
+      - consomation
+      - testnetwork
+    depends_on:
+      nginx:
+       condition: service_healthy
+    volumes:
+      - ./devops/logs/logs.txt:/var/log/nginx/traffic.log:ro
+  
+  grafana:
+    image: grafana/grafana:13.3.2
+    container_name: grafana
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    env_file:
+      - ./conf/.env.garafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - consomation
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./devops/Grafana/dashboard:/etc/grafana/dashboards:ro
+      - ./devops/Grafana/provisioning:/etc/grafana/provisioning:ro
+    secrets:
+      - grafana_password
+
+  cAdvisor:
+    image:  ghcr.io/google/cadvisor:v0.60.6
+    container_name: cadvisor
+    restart: unless-stopped
+    command:
+      - --docker_only=true
+      - --disable_root_cgroup_stats=true
+    healthcheck:
+      test: ["CMD", "/usr/bin/healthcheck.sh"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks:
+      - consomation
+  
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--query.lookback-delta=30s'
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    networks:
+      - consomation
+    volumes:
+      - ./devops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  node_exporter:
+    image: quay.io/prometheus/node-exporter:latest
+    container_name: node_exporter
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9100/metrics"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - consomation
+    volumes:
+      - '/:/host:ro,rslave'
+  
+  blackbox:
+    image: prom/blackbox-exporter:latest
+    container_name: blackbox
+    restart: unless-stopped
+    networks:
+      - consomation
+      - testnetwork
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9115/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    volumes:
+      - ./devops/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+
+volumes:
+  backend_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${PWD}/backend
+  frontend_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${PWD}/frontend
+  grafana_data:
+  database_data:
+  ssl:
+
+networks:
+  testnetwork:
+    driver: bridge
+  consomation:
+    driver: bridge
+
+secrets:
+  root_password:
+    file: ./secrets/root_password.txt
+  user_password:
+    file: ./secrets/user_password.txt
+  grafana_password:
+    file: ./secrets/garafana_pass.txt

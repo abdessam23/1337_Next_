@@ -1,0 +1,7 @@
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY project_app .
+RUN npm ci && npm run build 
+FROM  nginx:1.25-alpine
+COPY --from=builder /app/dist  /usr/share/nginx/html
+CMD ["nginx", "-g", "daemon off;"]

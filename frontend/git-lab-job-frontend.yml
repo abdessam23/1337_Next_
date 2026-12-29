@@ -1,0 +1,19 @@
+
+Jop_qualityCode_frontend:
+  stage: quality
+  image: node:22-alpine
+  tags:
+    - aws-runner
+  before_script:
+    - cd frontend/project_app
+    - npm ci
+  script: 
+    - echo "test quality FRONTEND is valide nn"
+    - npm run lint
+    - npm run build
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH'
+      changes: 
+        - frontend/project_app/src/**/*
+        - frontend/project_app/.oxlintrc.json
